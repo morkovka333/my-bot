@@ -9,7 +9,7 @@ from aiogram.enums import ChatAction
 
 # ==========================================
 # ТОКЕН (уже вставлен):
-BOT_TOKEN = "9052619499:AAE-LJ0EdVbI6G1feHz4tnSg0IQjato0mo"
+BOT_TOKEN = "9052619499:AAE-LJOEdVbI6G1feHz4tnSg0IQsjato0mo"
 # ==========================================
 
 bot = Bot(token=BOT_TOKEN)
