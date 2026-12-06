@@ -6,34 +6,30 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.enums import ChatAction
+from aiohttp import web
 
 # ==========================================
-# ТОКЕН (уже вставлен):
-BOT_TOKEN = "9052619499:AAE-LJOEdVbI6G1feHz4tnSg0IQsjato0mo"
+# ТОКЕН (убедись, что тут твой рабочий токен!):
+BOT_TOKEN = "9052619499:AAE-LJ0EdVbI6G1feHz4tnSg0IQjato0mo"
 # ==========================================
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Файл, куда бот будет сохранять базу данных
 DB_FILE = "users_db.json"
 
-# Загружаем базу при запуске (если файл есть)
 if os.path.exists(DB_FILE):
     with open(DB_FILE, "r", encoding="utf-8") as f:
         users_db = json.load(f)
 else:
     users_db = {}
 
-# Словарь для хранения тех, кто ждет ввода для батла
 waiting_for_battle = {}
 
-# --- Функция сохранения базы ---
 def save_db():
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(users_db, f, ensure_ascii=False, indent=4)
 
-# --- Кнопки ---
 def get_main_keyboard():
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📊 Оценить мой профиль", callback_data="rate_me")],
@@ -49,14 +45,12 @@ def get_cancel_keyboard():
     ])
     return keyboard
 
-# --- Тексты ---
 comments = {
     "high": ["Ого, да у тебя тут всё по красоте! 🔥", "Максимальный флекс! ✨", "10/10! Тут даже придраться не к чему."],
     "medium": ["Неплохо, но есть куда стремиться. 👍", "Хороший профиль.", "Симпатично! Но заполнено не всё."],
     "low": ["Хм, аватарку бы поставить не помешало... 🙈", "Профиль немного пустоват.", "Можно и получше!"]
 }
 
-# --- Оценка ---
 async def get_profile_score(user):
     score = 0
     reasons = []
@@ -82,17 +76,12 @@ def generate_rating_card(name, score):
     stars = "⭐" * (score // 2) + "✩" * (5 - score // 2)
     return f"┌──────────────────────┐\n   📊 РЕЙТИНГ\n├──────────────────────┤\n   👤 {name}\n   🏆 Оценка: {score}/10\n   {stars}\n└──────────────────────┘"
 
-# ==========================================
-# СБОР ИНФОРМАЦИИ (Срабатывает на любое сообщение)
-# ==========================================
 @dp.message()
 async def collect_info(message: Message):
     if not message.from_user: return
-
     uid = str(message.from_user.id)
     user = message.from_user
 
-    # Если пользователя нет в базе, добавляем
     if uid not in users_db:
         users_db[uid] = {
             "first_name": user.first_name,
@@ -102,29 +91,19 @@ async def collect_info(message: Message):
             "messages_count": 0,
             "last_message": ""
         }
-        print(f"Новый пользователь добавлен в базу: {user.first_name}")
     
-    # Обновляем статистику
     users_db[uid]["messages_count"] += 1
     users_db[uid]["last_message"] = message.text
-    users_db[uid]["username"] = user.username # Обновляем на случай смены ника
-    
-    save_db() # Сохраняем в файл на телефоне
+    users_db[uid]["username"] = user.username
+    save_db()
 
-# --- Хэндлеры ---
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
-    await message.answer(
-        f"Привет, {message.from_user.first_name}! 👋\n"
-        "Выбери действие ниже 👇",
-        reply_markup=get_main_keyboard()
-    )
+    await message.answer(f"Привет, {message.from_user.first_name}! 👋\nВыбери действие ниже 👇", reply_markup=get_main_keyboard())
 
 @dp.message(Command("admin"))
 async def cmd_admin(message: Message):
-    # Секретная команда для просмотра базы
-    total_users = len(users_db)
-    await message.answer(f"👑 **Панель админа**\n\nВсего пользователей в базе: {total_users}\n\nБаза сохранена в файле `{DB_FILE}`.", parse_mode="Markdown")
+    await message.answer(f"👑 **Панель админа**\n\nВсего пользователей: {len(users_db)}\nБаза сохранена в `{DB_FILE}`.", parse_mode="Markdown")
 
 @dp.message(Command("myid"))
 async def cmd_myid(message: Message):
@@ -139,16 +118,10 @@ async def cmd_rate(message: Message):
     card = generate_rating_card(message.from_user.first_name, score)
     await message.answer(f"```\n{card}\n```\n\n{comment}\n\n**Детали:**\n" + "\n".join(reasons), parse_mode="Markdown", reply_markup=get_main_keyboard())
 
-# --- Батл ---
 @dp.message(Command("battle"))
 async def cmd_battle(message: Message):
     waiting_for_battle[message.from_user.id] = True
-    await message.answer(
-        "⚔️ **Режим Рейт-Батла!**\n\n"
-        "Отправь мне **цифровой ID** или **юзернейм** (без @).\n"
-        "Например: `123456789` или `durov`",
-        parse_mode="Markdown", reply_markup=get_cancel_keyboard()
-    )
+    await message.answer("⚔️ **Режим Рейт-Батла!**\n\nОтправь мне **цифровой ID** или **юзернейм** (без @).\nНапример: `123456789` или `durov`", parse_mode="Markdown", reply_markup=get_cancel_keyboard())
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def handle_battle_input(message: Message):
@@ -158,7 +131,6 @@ async def handle_battle_input(message: Message):
     text = message.text.strip()
     target_user = None
     
-    # 1. Если ввели цифры (ID)
     if text.isdigit():
         try:
             target_user = await bot.get_chat(int(text))
@@ -172,8 +144,6 @@ async def handle_battle_input(message: Message):
                         self.username = d['username']
                         self.is_premium = d['is_premium']
                 target_user = DBUser(users_db[text])
-    
-    # 2. Если ввели текст (юзернейм)
     else:
         username = text.replace("@", "").lower()
         for uid, data in users_db.items():
@@ -191,20 +161,15 @@ async def handle_battle_input(message: Message):
     if target_user:
         await message.answer("⏳ Сравниваю профили...")
         await asyncio.sleep(1.2)
-        
         score1, _ = await get_profile_score(message.from_user)
         score2, _ = await get_profile_score(target_user)
-
         winner = f"🏆 Победил {message.from_user.first_name}!" if score1 > score2 else f"🏆 Победил {target_user.first_name}!" if score2 > score1 else "🤝 Ничья!"
-
         battle_card = f"┌──────────────────────┐\n   ⚔️ БАТЛ\n├──────────────────────┤\n   👤 {message.from_user.first_name}: {score1}/10\n   🆚\n   👤 {target_user.first_name}: {score2}/10\n├──────────────────────┤\n   {winner}\n└──────────────────────┘"
         await message.answer(f"```\n{battle_card}\n```", parse_mode="Markdown", reply_markup=get_main_keyboard())
     else:
         await message.answer("❌ Пользователь не найден. Он должен хотя бы раз написать боту.", reply_markup=get_main_keyboard())
-    
     waiting_for_battle[user_id] = False
 
-# --- Обработка кнопок ---
 @dp.callback_query(F.data == "rate_me")
 async def callback_rate(callback: CallbackQuery):
     await callback.message.edit_text("🔍 Анализирую...")
@@ -237,9 +202,24 @@ async def callback_help(callback: CallbackQuery):
     await callback.message.edit_text("📖 Помощь: просто пользуйся кнопками.", reply_markup=get_main_keyboard())
     await callback.answer()
 
+# ==========================================
+# ЗДЕСЬ ХИТРОСТЬ ДЛЯ RENDER (Фейковый веб-сервер)
+# ==========================================
+async def handle(request):
+    return web.Response(text="Bot is running!")
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get('PORT', 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+
 async def main():
-    print("Бот-Оценщик (v6) успешно запущен и работает!")
-    # Тот самый проблемный кусок с отправкой сообщения убран
+    print("Бот-Оценщик (Render Edition) успешно запущен и работает!")
+    await start_web_server() # Запускаем фейковый сайт
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
