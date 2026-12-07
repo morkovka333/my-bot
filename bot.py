@@ -10,7 +10,7 @@ from aiohttp import web
 
 # ==========================================
 # ТОКЕН (убедись, что тут твой рабочий токен!):
-BOT_TOKEN = "9067470439:AAGzr1c0PnkF_a9mGktSwst3r_-rTRbDhUE"
+BOT_TOKEN = "9032696534:AAEHAgctKyLf5r-iGDS1Kv2sI5rwGTdoS6o"
 # ========================================
 
 bot = Bot(token=BOT_TOKEN)
